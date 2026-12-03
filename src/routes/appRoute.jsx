@@ -4,6 +4,7 @@ import Registration from "../pages/Registration";
 import Contact from "../pages/Contact";
 import PrivacyPolicy from "../pages/PrivacyPolicy";
 import TermsOfService from "../pages/TermsOfService";
+import PartnerCodeOfConduct from "../pages/PartnerCodeOfConduct";
 import MobileApp from "../pages/MobileApp";
 import Pricing from "../pages/Pricing";
 import TestDetail from "../pages/TestDetail";
@@ -30,6 +31,7 @@ const appRoute = [
   { path: "/contact", element: Contact },
   { path: "/privacy-policy", element: PrivacyPolicy },
   { path: "/terms-of-service", element: TermsOfService },
+  { path: "/partner-code-of-conduct", element: PartnerCodeOfConduct },
 ];
 
 export default appRoute;

@@ -217,6 +217,8 @@ const Footer = () => {
             <span>•</span>
             <Link to="/terms-of-service" className="hover:text-secondary transition-colors">Terms & Conditions</Link>
             <span>•</span>
+            <Link to="/partner-code-of-conduct" className="hover:text-secondary transition-colors">Partner Code of Conduct</Link>
+            <span>•</span>
             <Link to="/contact" className="hover:text-secondary transition-colors">Help & Support</Link>
           </div>
         </div>
