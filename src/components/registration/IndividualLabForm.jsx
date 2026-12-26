@@ -15,12 +15,14 @@ import {
   FaChevronDown,
   FaSearch,
   FaTimes,
+  FaCamera,
 } from "react-icons/fa";
 import { getTestServices } from "../../apis/testService";
 import { createRegistration } from "../../apis/registration";
 import MapPicker from "./MapPicker";
 import DeclarationSection from "./DeclarationSection";
 import PaymentQrField from "./PaymentQrField";
+import CameraCaptureControl from "./CameraCaptureControl";
 
 const CERT_DEFINITIONS = [
   { id: "NABL", label: "NABL", desc: "National Accreditation Board for Testing and Calibration Laboratories" },
@@ -28,6 +30,7 @@ const CERT_DEFINITIONS = [
   { id: "ISO", label: "ISO", desc: "International Organization for Standardization Certificate" },
   { id: "Clinical Health Licence", label: "Clinical Health Licence", desc: "State Health Dept / Clinical Establishment Act Licence" },
   { id: "CMO", label: "CMO", desc: "Chief Medical Officer Registration / Certificate" },
+  { id: "Bio-Medical Waste (BMW) Certificate", label: "Bio-Medical Waste (BMW) Certificate", desc: "Bio-Medical Waste Management Authorisation / Certificate" },
   { id: "Other", label: "Other", desc: "Any other official laboratory registration or quality certificate" },
 ];
 
@@ -298,6 +301,16 @@ const InputField = ({
               </span>
             )}
           </label>
+          <div className="mt-2 flex justify-center">
+            <CameraCaptureControl
+              filePrefix={name}
+              label="Take Photo (Camera)"
+              className="w-full"
+              onCapture={(file) =>
+                onChange({ target: { name, type: "file", files: [file] } })
+              }
+            />
+          </div>
         </div>
       ) : type === "checkbox" ? (
         <div
@@ -407,7 +420,6 @@ const IndividualLabForm = () => {
     certifications: [],
     pricingItems: [{ test: "", price: "", discountPercent: "", discountPrice: "" }],
     ambulanceService: false,
-    password: "",
   });
 
   const [certList, setCertList] = useState({
@@ -416,6 +428,7 @@ const IndividualLabForm = () => {
     ISO: { checked: false, file: null },
     "Clinical Health Licence": { checked: false, file: null },
     CMO: { checked: false, file: null },
+    "Bio-Medical Waste (BMW) Certificate": { checked: false, file: null },
     Other: { checked: false, name: "", file: null },
   });
 
@@ -471,9 +484,6 @@ const IndividualLabForm = () => {
     else if (!/\S+@\S+\.\S+/.test(formData.email))
       newErrors.email = "Invalid format";
     if (!formData.ownerName?.trim()) newErrors.ownerName = "Required";
-    if (!formData.password?.trim()) newErrors.password = "Required";
-    else if (formData.password.length < 6)
-      newErrors.password = "Min 6 characters";
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -620,7 +630,6 @@ const IndividualLabForm = () => {
         bankName: formData.bankName,
         accountNumber: formData.accountNumber,
         ifscCode: formData.ifscCode,
-        password: formData.password,
         latitude: formData.latitude,
         longitude: formData.longitude,
         nabl: certList.NABL?.checked ? true : false,
@@ -891,51 +900,72 @@ const IndividualLabForm = () => {
                   </span>
                 )}
               </div>
-              <div className="relative">
-                <input
-                  type="file"
-                  id="gstCertificate"
-                  name="gstCertificate"
-                  accept=".pdf,.jpg,.jpeg,.png,.webp"
-                  onChange={handleChange}
-                  className="hidden"
-                />
-                <label
-                  htmlFor="gstCertificate"
-                  className={`flex items-center justify-between p-2.5 px-3 rounded-lg border border-dashed transition-all cursor-pointer h-[46px] select-none ${
-                    formData.gstCertificate
-                      ? "bg-emerald-50/50 border-emerald-300 text-emerald-800"
-                      : "bg-white border-gray-300 hover:border-primary/50 text-gray-600"
-                  }`}
-                >
-                  <div className="flex items-center gap-2 overflow-hidden pr-2">
-                    <FaUpload className={`text-xs shrink-0 ${formData.gstCertificate ? "text-emerald-600" : "text-gray-400"}`} />
-                    <span className="text-xs truncate font-medium">
-                      {formData.gstCertificate
-                        ? `${formData.gstCertificate.name} (${(formData.gstCertificate.size / 1024).toFixed(1)} KB)`
-                        : "Upload GST Certificate (PDF/Image)"}
-                    </span>
-                  </div>
-                  {formData.gstCertificate ? (
+              <CameraCaptureControl
+                filePrefix="gst_certificate"
+                onCapture={(file) =>
+                  handleChange({
+                    target: { name: "gstCertificate", type: "file", files: [file] },
+                  })
+                }
+                renderTrigger={({ openCamera }) => (
+                  <div className="flex items-stretch gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        type="file"
+                        id="gstCertificate"
+                        name="gstCertificate"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp"
+                        onChange={handleChange}
+                        className="hidden"
+                      />
+                      <label
+                        htmlFor="gstCertificate"
+                        className={`flex items-center justify-between p-2.5 px-3 rounded-lg border border-dashed transition-all cursor-pointer h-[46px] select-none ${
+                          formData.gstCertificate
+                            ? "bg-emerald-50/50 border-emerald-300 text-emerald-800"
+                            : "bg-white border-gray-300 hover:border-primary/50 text-gray-600"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 overflow-hidden pr-2">
+                          <FaUpload className={`text-xs shrink-0 ${formData.gstCertificate ? "text-emerald-600" : "text-gray-400"}`} />
+                          <span className="text-xs truncate font-medium">
+                            {formData.gstCertificate
+                              ? `${formData.gstCertificate.name} (${(formData.gstCertificate.size / 1024).toFixed(1)} KB)`
+                              : "Upload GST Certificate (PDF/Image)"}
+                          </span>
+                        </div>
+                        {formData.gstCertificate ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setFormData((p) => ({ ...p, gstCertificate: null }));
+                            }}
+                            className="text-red-500 hover:text-red-700 text-xs font-bold shrink-0 ml-1 hover:bg-red-50 p-1 rounded"
+                            title="Remove file"
+                          >
+                            <FaTimes />
+                          </button>
+                        ) : (
+                          <span className="text-[10px] font-bold uppercase text-primary shrink-0 bg-primary/10 px-2.5 py-1 rounded">
+                            Browse
+                          </span>
+                        )}
+                      </label>
+                    </div>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setFormData((p) => ({ ...p, gstCertificate: null }));
-                      }}
-                      className="text-red-500 hover:text-red-700 text-xs font-bold shrink-0 ml-1 hover:bg-red-50 p-1 rounded"
-                      title="Remove file"
+                      onClick={openCamera}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-primary/25 bg-primary/5 hover:bg-primary hover:text-white text-primary text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer shrink-0 h-[46px]"
+                      title="Take photo using Camera"
                     >
-                      <FaTimes />
+                      <FaCamera className="text-xs" />
+                      <span>Camera</span>
                     </button>
-                  ) : (
-                    <span className="text-[10px] font-bold uppercase text-primary shrink-0 bg-primary/10 px-2.5 py-1 rounded">
-                      Browse
-                    </span>
-                  )}
-                </label>
-              </div>
+                  </div>
+                )}
+              />
             </div>
           </motion.div>
         )}
@@ -1062,18 +1092,6 @@ const IndividualLabForm = () => {
           onChange={handleChange}
           placeholder="98XXXXXXXX"
         />
-        <div className="md:col-span-2">
-          <InputField
-            label="Laboratory Account Password"
-            name="password"
-            type="password"
-            value={formData.password}
-            onChange={handleChange}
-            error={errors.password}
-            placeholder="Minimum 6 characters for security"
-            required
-          />
-        </div>
       </Section>
 
       <Section title="Laboratory Owner Details" icon={FaUserTie} index={3}>
@@ -1246,25 +1264,41 @@ const IndividualLabForm = () => {
                             </button>
                           </div>
                         ) : (
-                          <label className="border-2 border-dashed border-gray-200 hover:border-secondary rounded-lg p-3 flex flex-col items-center justify-center cursor-pointer bg-gray-50/50 hover:bg-secondary/[0.02] transition-all text-center">
-                            <input
-                              type="file"
-                              accept=".pdf,.png,.jpg,.jpeg"
-                              className="hidden"
-                              onChange={(e) => {
-                                if (e.target.files?.[0]) {
-                                  handleCertFile(item.id, e.target.files[0]);
-                                }
-                              }}
-                            />
-                            <FaUpload className="text-gray-400 text-sm mb-1" />
-                            <span className="text-[10px] font-bold text-primary">
-                              Click to Browse Document
-                            </span>
-                            <span className="text-[8.5px] text-gray-400">
-                              PDF, JPG, PNG up to 10MB
-                            </span>
-                          </label>
+                          <CameraCaptureControl
+                            filePrefix={item.id}
+                            onCapture={(file) => handleCertFile(item.id, file)}
+                            renderTrigger={({ openCamera }) => (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={openCamera}
+                                  className="h-full min-h-[54px] border-2 border-dashed border-primary/30 rounded-lg p-3 flex flex-col items-center justify-center bg-primary/5 hover:bg-primary hover:text-white text-primary text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer gap-1"
+                                >
+                                  <FaCamera className="text-sm" />
+                                  <span>Take Photo (Camera)</span>
+                                </button>
+                                <label className="border-2 border-dashed border-gray-200 hover:border-secondary rounded-lg p-3 flex flex-col items-center justify-center cursor-pointer bg-gray-50/50 hover:bg-secondary/[0.02] transition-all text-center">
+                                  <input
+                                    type="file"
+                                    accept=".pdf,.png,.jpg,.jpeg"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      if (e.target.files?.[0]) {
+                                        handleCertFile(item.id, e.target.files[0]);
+                                      }
+                                    }}
+                                  />
+                                  <FaUpload className="text-gray-400 text-sm mb-1" />
+                                  <span className="text-[10px] font-bold text-primary">
+                                    Click to Browse Document
+                                  </span>
+                                  <span className="text-[8.5px] text-gray-400">
+                                    PDF, JPG, PNG up to 10MB
+                                  </span>
+                                </label>
+                              </div>
+                            )}
+                          />
                         )}
                       </div>
                     </div>
