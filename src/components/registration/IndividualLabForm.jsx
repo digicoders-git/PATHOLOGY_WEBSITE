@@ -23,6 +23,7 @@ import MapPicker from "./MapPicker";
 import DeclarationSection from "./DeclarationSection";
 import PaymentQrField from "./PaymentQrField";
 import CameraCaptureControl from "./CameraCaptureControl";
+import UploadedFilePreview from "./UploadedFilePreview";
 
 const CERT_DEFINITIONS = [
   { id: "NABL", label: "NABL", desc: "National Accreditation Board for Testing and Calibration Laboratories" },
@@ -277,31 +278,48 @@ const InputField = ({
           className={`w-full bg-white border ${error ? "border-red-500" : "border-gray-200"} p-3 rounded-lg text-black font-semibold focus:ring-2 focus:ring-primary/5 outline-none transition-all text-sm min-h-[90px] shadow-xs hover:border-primary/40 resize-none`}
         />
       ) : type === "file" ? (
-        <div className="relative group/file">
+        <div className="relative group/file space-y-2">
           <input
             type="file"
             name={name}
-            onChange={onChange}
+            accept="image/*,.pdf"
+            onChange={(e) => {
+              if (e.target.files?.[0]) onChange(e);
+            }}
             className="hidden"
             id={name}
           />
-          <label
-            htmlFor={name}
-            className={`flex flex-col items-center justify-center border-2 border-dashed ${error ? "border-red-500" : "border-gray-100"} rounded-lg p-6 transition-all cursor-pointer bg-gray-50/20 hover:bg-white hover:border-primary/40`}
-          >
-            <div className="w-10 h-10 bg-white shadow-xs rounded-lg flex items-center justify-center mb-3 border border-gray-50 group-hover/file:scale-105 transition-all">
-              <FaUpload className="text-primary/30 group-hover/file:text-secondary transition-colors text-xs" />
-            </div>
-            <span className="text-[9px] font-bold text-primary/80 uppercase tracking-widest text-center">
-              {value ? "File Selected" : `Upload ${label}`}
-            </span>
-            {value && (
-              <span className="mt-2 text-[8px] text-secondary font-bold break-all max-w-[180px] text-center bg-secondary/5 px-2 py-0.5 rounded-full">
-                {typeof value === 'object' ? value.name : 'Selected'}
+          {value instanceof File ? (
+            <UploadedFilePreview
+              file={value}
+              compact
+              onRemove={() =>
+                onChange({ target: { name, type: "file", files: [null] } })
+              }
+            />
+          ) : (
+            <label
+              htmlFor={name}
+              className={`flex flex-col items-center justify-center border-2 border-dashed ${error ? "border-red-500" : "border-gray-100"} rounded-lg p-6 transition-all cursor-pointer bg-gray-50/20 hover:bg-white hover:border-primary/40`}
+            >
+              <div className="w-10 h-10 bg-white shadow-xs rounded-lg flex items-center justify-center mb-3 border border-gray-50 group-hover/file:scale-105 transition-all">
+                <FaUpload className="text-primary/30 group-hover/file:text-secondary transition-colors text-xs" />
+              </div>
+              <span className="text-[9px] font-bold text-primary/80 uppercase tracking-widest text-center">
+                {`Upload ${label}`}
               </span>
+            </label>
+          )}
+          <div className="flex flex-col sm:flex-row gap-2">
+            {value instanceof File && (
+              <label
+                htmlFor={name}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 bg-white hover:border-primary/40 text-primary text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer shrink-0"
+              >
+                <FaUpload className="text-[10px]" />
+                <span>Replace File</span>
+              </label>
             )}
-          </label>
-          <div className="mt-2 flex justify-center">
             <CameraCaptureControl
               filePrefix={name}
               label="Take Photo (Camera)"
@@ -480,8 +498,7 @@ const IndividualLabForm = () => {
     if (!formData.phone?.trim()) newErrors.phone = "Required";
     else if (!/^\d{10}$/.test(formData.phone))
       newErrors.phone = "Invalid 10 digits";
-    if (!formData.email?.trim()) newErrors.email = "Required";
-    else if (!/\S+@\S+\.\S+/.test(formData.email))
+    if (formData.email?.trim() && !/\S+@\S+\.\S+/.test(formData.email.trim()))
       newErrors.email = "Invalid format";
     if (!formData.ownerName?.trim()) newErrors.ownerName = "Required";
 
@@ -966,6 +983,15 @@ const IndividualLabForm = () => {
                   </div>
                 )}
               />
+              {formData.gstCertificate instanceof File && (
+                <UploadedFilePreview
+                  file={formData.gstCertificate}
+                  compact
+                  onRemove={() =>
+                    setFormData((p) => ({ ...p, gstCertificate: null }))
+                  }
+                />
+              )}
             </div>
           </motion.div>
         )}
@@ -1082,7 +1108,6 @@ const IndividualLabForm = () => {
           onChange={handleChange}
           error={errors.email}
           placeholder="contact@lab.com"
-          required
         />
         <InputField
           label="WhatsApp Support No."
@@ -1242,27 +1267,11 @@ const IndividualLabForm = () => {
                         </label>
 
                         {state.file ? (
-                          <div className="flex items-center justify-between p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-lg">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <FaCheckCircle className="text-emerald-600 text-sm shrink-0" />
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-gray-800 truncate max-w-[170px]">
-                                  {state.file.name}
-                                </p>
-                                <p className="text-[9px] text-gray-400">
-                                  {(state.file.size / 1024).toFixed(1)} KB
-                                </p>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleCertFile(item.id, null)}
-                              className="p-1 hover:bg-emerald-100 rounded text-red-500 transition-colors shrink-0 ml-2"
-                              title="Remove file"
-                            >
-                              <FaTimes size={12} />
-                            </button>
-                          </div>
+                          <UploadedFilePreview
+                            file={state.file}
+                            compact
+                            onRemove={() => handleCertFile(item.id, null)}
+                          />
                         ) : (
                           <CameraCaptureControl
                             filePrefix={item.id}

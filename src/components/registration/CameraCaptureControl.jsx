@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FaCamera, FaCheck, FaRedo, FaTimes } from "react-icons/fa";
 
+const VIRTUAL_CAMERA_PATTERN =
+  /droidcam|iriun|obs|virtual|epoccam|manycam|snap camera|camo/i;
+
 const isMobileBrowser = () =>
   typeof navigator !== "undefined" &&
   /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
@@ -24,6 +27,8 @@ const CameraCaptureControl = ({
   const [capturedFile, setCapturedFile] = useState(null);
   const [isStarting, setIsStarting] = useState(false);
   const [streamReady, setStreamReady] = useState(0);
+  const [videoDevices, setVideoDevices] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState("");
 
   const stopCameraStream = useCallback(() => {
     if (streamRef.current) {
@@ -53,42 +58,87 @@ const CameraCaptureControl = ({
     video.play().catch(() => {});
   }, [isOpen, capturedDataUrl, streamReady]);
 
-  const startWebcam = useCallback(async () => {
-    stopCameraStream();
-    setCameraError("");
-    setCapturedDataUrl("");
-    setCapturedFile(null);
-    setIsStarting(true);
+  const startWebcam = useCallback(
+    async (requestedDeviceId = "") => {
+      stopCameraStream();
+      setCameraError("");
+      setCapturedDataUrl("");
+      setCapturedFile(null);
+      setIsStarting(true);
 
-    if (!navigator?.mediaDevices?.getUserMedia) {
-      setIsStarting(false);
-      setCameraError(
-        "Camera access is not supported in this browser or requires HTTPS."
-      );
-      return;
-    }
+      if (!navigator?.mediaDevices?.getUserMedia) {
+        setIsStarting(false);
+        setCameraError(
+          "Camera access is not supported in this browser or requires HTTPS."
+        );
+        return;
+      }
 
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        },
-        audio: false,
-      });
-      streamRef.current = stream;
-      setStreamReady((v) => v + 1);
-    } catch (err) {
-      setCameraError(
-        err?.name === "NotAllowedError"
-          ? "Camera permission denied. Please allow camera access in browser settings."
-          : "No camera found or camera is currently in use."
-      );
-    } finally {
-      setIsStarting(false);
-    }
-  }, [stopCameraStream]);
+      try {
+        const videoConstraint = requestedDeviceId
+          ? {
+              deviceId: { exact: requestedDeviceId },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            }
+          : {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            };
+
+        let stream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraint,
+          audio: false,
+        });
+
+        let activeDeviceId =
+          stream.getVideoTracks()[0]?.getSettings?.().deviceId || "";
+        const activeLabel = stream.getVideoTracks()[0]?.label || "";
+
+        if (navigator.mediaDevices.enumerateDevices) {
+          const allDevices = await navigator.mediaDevices.enumerateDevices();
+          const cams = allDevices.filter((d) => d.kind === "videoinput");
+          setVideoDevices(cams);
+
+          // On desktop, Chrome often picks virtual cameras (e.g. DroidCam) first.
+          // Auto-switch to a physical webcam when no specific camera was chosen.
+          if (!requestedDeviceId && cams.length > 1 && VIRTUAL_CAMERA_PATTERN.test(activeLabel)) {
+            const physicalCam = cams.find(
+              (d) => d.label && !VIRTUAL_CAMERA_PATTERN.test(d.label)
+            );
+            if (physicalCam && physicalCam.deviceId !== activeDeviceId) {
+              stream.getTracks().forEach((t) => t.stop());
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                  deviceId: { exact: physicalCam.deviceId },
+                  width: { ideal: 1280 },
+                  height: { ideal: 720 },
+                },
+                audio: false,
+              });
+              activeDeviceId = physicalCam.deviceId;
+            }
+          }
+        }
+
+        if (activeDeviceId) {
+          setSelectedDeviceId(activeDeviceId);
+        }
+        streamRef.current = stream;
+        setStreamReady((v) => v + 1);
+      } catch (err) {
+        setCameraError(
+          err?.name === "NotAllowedError"
+            ? "Camera permission denied. Please allow camera access in browser settings."
+            : "No camera found or camera is currently in use."
+        );
+      } finally {
+        setIsStarting(false);
+      }
+    },
+    [stopCameraStream]
+  );
 
   const openCamera = (e) => {
     if (e) {
@@ -102,7 +152,7 @@ const CameraCaptureControl = ({
     }
 
     setIsOpen(true);
-    startWebcam();
+    startWebcam(selectedDeviceId);
   };
 
   const closeCamera = () => {
@@ -184,19 +234,39 @@ const CameraCaptureControl = ({
 
       {isOpen && (
         <div className="mt-2 bg-white rounded-xl border-2 border-primary/25 shadow-md overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 bg-gray-50/70">
-            <div className="flex items-center gap-1.5 text-primary font-bold text-xs">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-100 bg-gray-50/70">
+            <div className="flex items-center gap-1.5 text-primary font-bold text-xs shrink-0">
               <FaCamera className="text-[11px]" />
               <span>Camera Preview</span>
             </div>
-            <button
-              type="button"
-              onClick={closeCamera}
-              className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-200/60"
-              title="Close Camera"
-            >
-              <FaTimes size={12} />
-            </button>
+            <div className="flex items-center gap-1.5 min-w-0">
+              {videoDevices.length > 1 && !capturedDataUrl && (
+                <select
+                  value={selectedDeviceId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSelectedDeviceId(nextId);
+                    startWebcam(nextId);
+                  }}
+                  className="max-w-[155px] text-[10px] font-semibold bg-white border border-gray-200 rounded px-1.5 py-1 text-gray-700 outline-none focus:border-primary/40 truncate"
+                  title="Switch Camera"
+                >
+                  {videoDevices.map((cam, idx) => (
+                    <option key={cam.deviceId} value={cam.deviceId}>
+                      {cam.label || `Camera ${idx + 1}`}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={closeCamera}
+                className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-200/60 shrink-0"
+                title="Close Camera"
+              >
+                <FaTimes size={12} />
+              </button>
+            </div>
           </div>
 
           <div className="p-3 space-y-2.5">
@@ -243,7 +313,7 @@ const CameraCaptureControl = ({
                   <>
                     <button
                       type="button"
-                      onClick={startWebcam}
+                      onClick={() => startWebcam(selectedDeviceId)}
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 text-gray-700 text-[11px] font-bold hover:bg-gray-50"
                     >
                       <FaRedo className="text-[10px]" /> Retake

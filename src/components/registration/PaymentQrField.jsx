@@ -36,13 +36,19 @@ const PaymentQrField = ({ file, onChange, onRemove, inputId = "paymentQr" }) => 
         renderTrigger={({ openCamera }) => (
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             {previewUrl && (
-              <div className="w-16 h-16 rounded-lg border border-emerald-300 bg-white p-1 shrink-0 overflow-hidden">
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Click to view full QR preview"
+                className="w-16 h-16 rounded-lg border border-emerald-300 bg-white p-1 shrink-0 overflow-hidden hover:border-primary transition-colors"
+              >
                 <img
                   src={previewUrl}
                   alt="Payment QR Preview"
                   className="w-full h-full object-contain"
                 />
-              </div>
+              </a>
             )}
             <div className="relative flex-1 min-w-0">
               <input
